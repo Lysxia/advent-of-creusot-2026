@@ -6,40 +6,31 @@ use std::{collections::HashMap, hash::Hash};
 #[ensures(0 <= result && result <= n)]
 #[ensures((result > 0) == s[..n].contains(t))]
 #[variant(n)]
-fn count<T>(s: Seq<T>, n: Int, t: T) -> Int {
+fn count_to<T>(s: Seq<T>, n: Int, t: T) -> Int {
     pearlite! {
         if n == 0 {
             0
         } else {
-            count(s, n - 1, t) + if s[n-1] == t { 1 } else { 0 }
+            count_to(s, n - 1, t) + if s[n-1] == t { 1 } else { 0 }
         }
     }
 }
 
-#[logic(opaque)]
-#[ensures((count(s, s.len(), t) == 0) == !s.contains(t))]
-fn count_lemma<T>(s: Seq<T>, t: T) {}
+#[logic]
+#[ensures(0 <= result && result <= s.len())]
+#[ensures((result > 0) == s.contains(t))]
+fn count<T>(s: Seq<T>, t: T) -> Int {
+    count_to(s, s.len(), t)
+}
 
 #[ensures(result@.len() <= 3)]
+// #[ensures(forall<i, j> 0 <= i && i < j && j < result@.len() ==> count(input.deep_model(), result@[i]) >= count(input.deep_model(), result@[j]))]
 #[ensures(result@.len() < 3 ==>
     forall<t> input.deep_model().contains(t) ==> exists<i: Int> result@[i].deep_model() == t)]
 fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
-    let _ = snapshot! { count_lemma::<T::DeepModelTy> };
-
-    let mut h = HashMap::<T, usize>::new();
-    #[invariant(forall<k: T::DeepModelTy> match h@.lookup(k) {
-        None => count(input.deep_model(), produced.len(), k) == 0,
-        Some(c) => c@ > 0 && count(input.deep_model(), produced.len(), k) == c@,
-    })]
-    for t in input {
-        match h.get(t) {
-            None => { h.insert(*t, 1); }
-            Some(&n) => { h.insert(*t, n + 1); }
-        }
-    }
-    proof_assert! { forall<t> input.deep_model().contains(t) ==> h@.contains(&t) }
-
     let _ = snapshot! { concat_contains::<(T, usize)> };
+
+    let h = count_all(input);
     let mut top = Vec::new();
     #[invariant(top@.len() <= 3)]
     #[invariant(produced.len() < 3 ==> top@.len() == produced.len() &&
@@ -52,10 +43,36 @@ fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
             top.truncate(3);
         }
     }
-    let _top = snapshot! ( top);
+    proof_assert! { top@.len() < 3 ==>
+        forall<t> input.deep_model().contains(t) ==> exists<i: Int> top@[i].0.deep_model() == t };
+    let _top = snapshot!(top);
     let r: Vec<T> = top.into_iter().map(|(t, _)| t).collect();
     proof_assert! { r@ == _top@.map(|q: (T, usize)| q.0) };
     r
+}
+
+#[ensures(forall<k: T::DeepModelTy> match result@.lookup(k) {
+    None => count(input.deep_model(), k) == 0,
+    Some(c) => c@ > 0 && count(input.deep_model(), k) == c@,
+})]
+#[ensures(forall<t> input.deep_model().contains(t) ==> result@.contains(&t))]
+fn count_all<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> HashMap<T, usize> {
+    let mut h = HashMap::<T, usize>::new();
+    #[invariant(forall<k: T::DeepModelTy> match h@.lookup(k) {
+        None => count_to(input.deep_model(), produced.len(), k) == 0,
+        Some(c) => c@ > 0 && count_to(input.deep_model(), produced.len(), k) == c@,
+    })]
+    for t in input {
+        match h.get(t) {
+            None => {
+                h.insert(*t, 1);
+            }
+            Some(&n) => {
+                h.insert(*t, n + 1);
+            }
+        }
+    }
+    h
 }
 
 #[logic(opaque)]
@@ -78,7 +95,10 @@ fn find_index<T>(s: &[T], p: impl Fn(&T) -> bool) -> usize {
 
 #[trusted]
 fn read() -> Vec<usize> {
-    std::io::stdin().lines().map(|line| line.unwrap().parse().unwrap()).collect()
+    std::io::stdin()
+        .lines()
+        .map(|line| line.unwrap().parse().unwrap())
+        .collect()
 }
 
 #[trusted]
