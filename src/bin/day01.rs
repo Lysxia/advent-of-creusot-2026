@@ -2,8 +2,9 @@ use creusot_std::prelude::*;
 use std::{collections::HashMap, hash::Hash};
 
 #[logic]
-#[requires(0 <= n)]
-#[ensures(result <= n)]
+#[requires(0 <= n && n <= s.len())]
+#[ensures(0 <= result && result <= n)]
+#[ensures((result > 0) == s[..n].contains(t))]
 #[variant(n)]
 fn count<T>(s: Seq<T>, n: Int, t: T) -> Int {
     pearlite! {
@@ -15,12 +16,20 @@ fn count<T>(s: Seq<T>, n: Int, t: T) -> Int {
     }
 }
 
+#[logic(opaque)]
+#[ensures((count(s, s.len(), t) == 0) == !s.contains(t))]
+fn count_lemma<T>(s: Seq<T>, t: T) {}
+
 #[ensures(result@.len() <= 3)]
+#[ensures(result@.len() < 3 ==>
+    forall<t> input.deep_model().contains(t) ==> exists<i: Int> result@[i].deep_model() == t)]
 fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
+    let _ = snapshot! { count_lemma::<T::DeepModelTy> };
+
     let mut h = HashMap::<T, usize>::new();
     #[invariant(forall<k: T::DeepModelTy> match h@.lookup(k) {
         None => count(input.deep_model(), produced.len(), k) == 0,
-        Some(c) => count(input.deep_model(), produced.len(), k) == c@, 
+        Some(c) => c@ > 0 && count(input.deep_model(), produced.len(), k) == c@,
     })]
     for t in input {
         match h.get(t) {
@@ -28,19 +37,43 @@ fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
             Some(&n) => { h.insert(*t, n + 1); }
         }
     }
+    proof_assert! { forall<t> input.deep_model().contains(t) ==> h@.contains(&t) }
+
+    let _ = snapshot! { concat_contains::<(T, usize)> };
     let mut top = Vec::new();
     #[invariant(top@.len() <= 3)]
+    #[invariant(produced.len() < 3 ==> top@.len() == produced.len() &&
+        forall<p> top@.contains(p) == produced.contains(p))]
+    #[invariant(3 <= produced.len() ==> top@.len() == 3)]
     for (t, n) in h {
-        #[invariant(true)]
-        for (i, &(_, m)) in top.iter().enumerate() {
-            if n > m {
-                top.insert(i, (t, n));
-                top.truncate(3);
-                break;
-            }
+        let i = find_index(&top, |&(_, m)| n > m);
+        if i < 3 {
+            top.insert(i, (t, n));
+            top.truncate(3);
         }
     }
-    top.into_iter().map(|(t, _)| t).collect()
+    let _top = snapshot! ( top);
+    let r: Vec<T> = top.into_iter().map(|(t, _)| t).collect();
+    proof_assert! { r@ == _top@.map(|q: (T, usize)| q.0) };
+    r
+}
+
+#[logic(opaque)]
+#[ensures(forall<p: T> s.concat(Seq::singleton(r)).contains(p) == (s.contains(p) || r == p))]
+fn concat_contains<T>(s: Seq<T>, r: T) {}
+
+#[requires(forall<t> s@.contains(t) ==> p.precondition((&t,)))]
+#[ensures(result@ <= s@.len())]
+#[ensures(forall<i> 0 <= i && i < result@ ==> p.postcondition((&s@[i],), false))]
+#[ensures(result@ < s@.len() ==> p.postcondition((&s@[result@],), true))]
+fn find_index<T>(s: &[T], p: impl Fn(&T) -> bool) -> usize {
+    #[invariant(forall<j> 0 <= j && j < produced.len() ==> p.postcondition((&s@[j],), false))]
+    for (i, t) in s.iter().enumerate() {
+        if p(t) {
+            return i;
+        }
+    }
+    s.len()
 }
 
 #[trusted]
