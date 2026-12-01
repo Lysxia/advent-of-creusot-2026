@@ -24,19 +24,22 @@ fn count<T>(s: Seq<T>, t: T) -> Int {
 }
 
 #[ensures(result@.len() <= 3)]
-// #[ensures(forall<i, j> 0 <= i && i < j && j < result@.len() ==> count(input.deep_model(), result@[i]) >= count(input.deep_model(), result@[j]))]
+#[ensures(forall<i, j> 0 <= i && i < j && j < result@.len() ==> count(input.deep_model(), result@[i].deep_model()) >= count(input.deep_model(), result@[j].deep_model()))]
 #[ensures(result@.len() < 3 ==>
     forall<t> input.deep_model().contains(t) ==> exists<i: Int> result@[i].deep_model() == t)]
 fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
     let _ = snapshot! { concat_contains::<(T, usize)> };
 
     let h = count_all(input);
-    let mut top = Vec::new();
+    let mut top: Vec<(T, usize)> = Vec::new();
     #[invariant(top@.len() <= 3)]
+    #[invariant(forall<i> 0 <= i && i < top@.len() ==> top@[i].1@ == count(input.deep_model(), top@[i].0.deep_model()))]
+    #[invariant(forall<i, j> 0 <= i && i < j && j < top@.len() ==> top@[i].1@ >= top@[j].1@)]
     #[invariant(produced.len() < 3 ==> top@.len() == produced.len() &&
         forall<p> top@.contains(p) == produced.contains(p))]
     #[invariant(3 <= produced.len() ==> top@.len() == 3)]
     for (t, n) in h {
+        proof_assert! { n@ == count(input.deep_model(), t.deep_model()) };
         let i = find_index(&top, |&(_, m)| n > m);
         if i < 3 {
             top.insert(i, (t, n));
