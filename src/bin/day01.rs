@@ -28,7 +28,7 @@ fn count<T>(s: Seq<T>, t: T) -> Int {
 #[ensures(result@.len() < 3 ==>
     forall<t> input.deep_model().contains(t) ==> exists<i: Int> result@[i].deep_model() == t)]
 fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
-    let _ = snapshot! { concat_contains::<(T, usize)> };
+    let _ = snapshot! { Seq::<(T, usize)>::concat_contains };
 
     let h = count_all(input);
     let mut top: Vec<(T, usize)> = Vec::new();
@@ -39,10 +39,11 @@ fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
         forall<p> top@.contains(p) == produced.contains(p))]
     #[invariant(3 <= produced.len() ==> top@.len() == 3)]
     for (t, n) in h {
-        proof_assert! { n@ == count(input.deep_model(), t.deep_model()) };
         let i = find_index(&top, |&(_, m)| n > m);
         if i < 3 {
+            let old_top = snapshot!(top@);
             top.insert(i, (t, n));
+            let _ = snapshot! { insert_contains(*old_top, top@, i@, (t, n)) };
             top.truncate(3);
         }
     }
@@ -79,8 +80,12 @@ fn count_all<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> HashMap<T, usize> 
 }
 
 #[logic(opaque)]
-#[ensures(forall<p: T> s.concat(Seq::singleton(r)).contains(p) == (s.contains(p) || r == p))]
-fn concat_contains<T>(s: Seq<T>, r: T) {}
+#[requires(0 <= i && i <= s1.len() && s2.len() == s1.len() + 1)]
+#[requires(forall<j> 0 <= j && j < i ==> s2[j] == s1[j])]
+#[requires(s2[i] == x)]
+#[requires(forall<j> i < j && j < s2.len() ==> s2[j] == s1[j - 1])]
+#[ensures(forall<p> s2.contains(p) == (s1.contains(p) || p == x))]
+fn insert_contains<T>(s1: Seq<T>, s2: Seq<T>, i: Int, x: T) {}
 
 #[requires(forall<t> s@.contains(t) ==> p.precondition((&t,)))]
 #[ensures(result@ <= s@.len())]
