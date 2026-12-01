@@ -15,7 +15,7 @@ fn count<T>(s: Seq<T>, n: Int, t: T) -> Int {
     }
 }
 
-#[ensures(true)]
+#[ensures(result@.len() <= 3)]
 fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
     let mut h = HashMap::<T, usize>::new();
     #[invariant(forall<k: T::DeepModelTy> match h@.lookup(k) {
