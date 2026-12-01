@@ -29,6 +29,7 @@ fn count<T>(s: Seq<T>, t: T) -> Int {
     forall<t> input.deep_model().contains(t) ==> exists<i: Int> result@[i].deep_model() == t)]
 fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
     let _ = snapshot! { Seq::<(T, usize)>::concat_contains };
+    let _ = snapshot! { Seq::<(T, usize)>::concat_empty };
 
     let h = count_all(input);
     let mut top: Vec<(T, usize)> = Vec::new();
@@ -47,12 +48,7 @@ fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> Vec<T> {
             top.truncate(3);
         }
     }
-    proof_assert! { top@.len() < 3 ==>
-        forall<t> input.deep_model().contains(t) ==> exists<i: Int> top@[i].0.deep_model() == t };
-    let _top = snapshot!(top);
-    let r: Vec<T> = top.into_iter().map(|(t, _)| t).collect();
-    proof_assert! { r@ == _top@.map(|q: (T, usize)| q.0) };
-    r
+    top.into_iter().map(|(t, _)| t).collect()
 }
 
 #[ensures(forall<k: T::DeepModelTy> match result@.lookup(k) {
