@@ -1,6 +1,21 @@
 use creusot_std::prelude::*;
 use std::{collections::HashMap, hash::Hash};
 
+#[trusted]
+fn read() -> Vec<usize> {
+    std::io::stdin()
+        .lines()
+        .map(|line| line.unwrap().parse().unwrap())
+        .collect()
+}
+
+#[trusted]
+fn main() {
+    let input = read();
+    let output = solve(&input);
+    println!("{}", output[0] * output[1] * output[2]);
+}
+
 #[logic]
 #[requires(0 <= n && n <= s.len())]
 #[ensures(0 <= result && result <= n)]
@@ -138,19 +153,4 @@ fn find_index<T>(s: &[T], p: impl Fn(&T) -> bool) -> usize {
         }
     }
     s.len()
-}
-
-#[trusted]
-fn read() -> Vec<usize> {
-    std::io::stdin()
-        .lines()
-        .map(|line| line.unwrap().parse().unwrap())
-        .collect()
-}
-
-#[trusted]
-fn main() {
-    let input = read();
-    let output = solve(&input);
-    println!("{}", output[0] * output[1] * output[2]);
 }
