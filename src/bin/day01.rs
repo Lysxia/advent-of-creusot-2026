@@ -2,14 +2,6 @@ use creusot_std::prelude::{*, Clone};
 use std::{collections::HashMap, hash::Hash};
 
 #[trusted]
-fn read() -> Vec<usize> {
-    std::io::stdin()
-        .lines()
-        .map(|line| line.unwrap().parse().unwrap())
-        .collect()
-}
-
-#[trusted]
 fn main() {
     let flip = Flip(std::env::args().any(|arg| arg == "2"));
     let input = read();
@@ -17,65 +9,12 @@ fn main() {
     println!("{}", output[0] * output[1] * output[2]);
 }
 
-#[logic]
-#[requires(0 <= n && n <= s.len())]
-#[ensures(0 <= result && result <= n)]
-#[ensures((result > 0) == s[..n].contains(t))]
-#[variant(n)]
-fn count_to<T>(s: Seq<T>, n: Int, t: T) -> Int {
-    pearlite! {
-        if n == 0 {
-            0
-        } else {
-            count_to(s, n - 1, t) + if s[n-1] == t { 1 } else { 0 }
-        }
-    }
-}
-
-#[logic]
-#[ensures(0 <= result && result <= s.len())]
-#[ensures((result > 0) == s.contains(t))]
-fn count<T>(s: Seq<T>, t: T) -> Int {
-    count_to(s, s.len(), t)
-}
-
-#[derive(Clone, Copy)]
-struct Flip(bool);
-
-impl Flip {
-    #[ensures(result == self.lt_log(a.deep_model(), b.deep_model()))]
-    fn lt<T: PartialOrd + DeepModel>(self, a: &T, b: &T) -> bool
-    where
-        T::DeepModelTy: PartialOrdLogic
-    {
-        if self.0 {
-            a > b
-        } else {
-            a < b
-        }
-    }
-
-    #[logic]
-    fn lt_log<T: PartialOrdLogic>(self, a: T, b: T) -> bool {
-        pearlite! {
-            if self.0 {
-                a > b
-            } else {
-                a < b
-            }
-        }
-    }
-
-    #[logic]
-    fn le_log<T: PartialOrdLogic>(self, a: T, b: T) -> bool {
-        pearlite! {
-            if self.0 {
-                a >= b
-            } else {
-                a <= b
-            }
-        }
-    }
+#[trusted]
+fn read() -> Vec<usize> {
+    std::io::stdin()
+        .lines()
+        .map(|line| line.unwrap().parse().unwrap())
+        .collect()
 }
 
 #[ensures(result@.len() <= 3)]
@@ -142,6 +81,42 @@ fn count_all<T: Copy + Eq + Hash + DeepModel>(input: &[T]) -> HashMap<T, usize> 
     h
 }
 
+#[requires(forall<t> s@.contains(t) ==> p.precondition((&t,)))]
+#[ensures(result@ <= s@.len())]
+#[ensures(forall<i> 0 <= i && i < result@ ==> p.postcondition((&s@[i],), false))]
+#[ensures(result@ < s@.len() ==> p.postcondition((&s@[result@],), true))]
+fn find_index<T>(s: &[T], p: impl Fn(&T) -> bool) -> usize {
+    #[invariant(forall<j> 0 <= j && j < produced.len() ==> p.postcondition((&s@[j],), false))]
+    for (i, t) in s.iter().enumerate() {
+        if p(t) {
+            return i;
+        }
+    }
+    s.len()
+}
+
+#[logic]
+#[ensures(0 <= result && result <= s.len())]
+#[ensures((result > 0) == s.contains(t))]
+fn count<T>(s: Seq<T>, t: T) -> Int {
+    count_to(s, s.len(), t)
+}
+
+#[logic]
+#[requires(0 <= n && n <= s.len())]
+#[ensures(0 <= result && result <= n)]
+#[ensures((result > 0) == s[..n].contains(t))]
+#[variant(n)]
+fn count_to<T>(s: Seq<T>, n: Int, t: T) -> Int {
+    pearlite! {
+        if n == 0 {
+            0
+        } else {
+            count_to(s, n - 1, t) + if s[n-1] == t { 1 } else { 0 }
+        }
+    }
+}
+
 /// `s2` is `s1` with `x` inserted at index `i`.
 #[logic]
 fn is_insert<T>(s1: Seq<T>, s2: Seq<T>, i: Int, x: T) -> bool {
@@ -184,16 +159,41 @@ fn insert_dominated<T>(s1: Seq<(T, usize)>, s2: Seq<(T, usize)>, k: Int, x: (T, 
 #[ensures(forall<p> dominated(s, p, flip) ==> dominated(s[..n], p, flip))]
 fn truncate_dominated<T>(s: Seq<(T, usize)>, n: Int, flip: Flip) {}
 
-#[requires(forall<t> s@.contains(t) ==> p.precondition((&t,)))]
-#[ensures(result@ <= s@.len())]
-#[ensures(forall<i> 0 <= i && i < result@ ==> p.postcondition((&s@[i],), false))]
-#[ensures(result@ < s@.len() ==> p.postcondition((&s@[result@],), true))]
-fn find_index<T>(s: &[T], p: impl Fn(&T) -> bool) -> usize {
-    #[invariant(forall<j> 0 <= j && j < produced.len() ==> p.postcondition((&s@[j],), false))]
-    for (i, t) in s.iter().enumerate() {
-        if p(t) {
-            return i;
+#[derive(Clone, Copy)]
+struct Flip(bool);
+
+impl Flip {
+    #[ensures(result == self.lt_log(a.deep_model(), b.deep_model()))]
+    fn lt<T: PartialOrd + DeepModel>(self, a: &T, b: &T) -> bool
+    where
+        T::DeepModelTy: PartialOrdLogic
+    {
+        if self.0 {
+            a > b
+        } else {
+            a < b
         }
     }
-    s.len()
+
+    #[logic]
+    fn lt_log<T: PartialOrdLogic>(self, a: T, b: T) -> bool {
+        pearlite! {
+            if self.0 {
+                a > b
+            } else {
+                a < b
+            }
+        }
+    }
+
+    #[logic]
+    fn le_log<T: PartialOrdLogic>(self, a: T, b: T) -> bool {
+        pearlite! {
+            if self.0 {
+                a >= b
+            } else {
+                a <= b
+            }
+        }
+    }
 }
