@@ -27,14 +27,13 @@ fn read() -> Vec<usize> {
 #[ensures(result@.len() < 3 ==>
     forall<t> input.deep_model().contains(t) ==> exists<i: Int> result@[i].deep_model() == t)]
 fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T], flip: Flip) -> Vec<T> {
-    let _ = snapshot! { Seq::<(T, usize)>::concat_contains };
-    let _ = snapshot! { Seq::<(T, usize)>::concat_empty };
+    snapshot! { Seq::<(T, usize)>::concat_contains };
+    snapshot! { Seq::<(T, usize)>::concat_empty };
 
     let h = count_all(input);
     let _hm = snapshot!(h@);
     let h = h.into_iter();
     let _hs = snapshot!(h@);
-    proof_assert! { forall<i> 0 <= i && i < _hs.len() ==> _hm.lookup(_hs[i].0.deep_model()) == Some(_hs[i].1) };
     let mut top: Vec<(T, usize)> = Vec::new();
     #[invariant(top@.len() <= 3)]
     #[invariant(forall<i> 0 <= i && i < top@.len() ==> top@[i].1@ == count(input.deep_model(), top@[i].0.deep_model()))]
@@ -51,12 +50,11 @@ fn solve<T: Copy + Eq + Hash + DeepModel>(input: &[T], flip: Flip) -> Vec<T> {
             proof_assert! { _hm.lookup(t.deep_model()) == Some(n) };
             let _old_top = snapshot!(top@);
             top.insert(i, (t, n));
-            let _ = snapshot! { insert_contains(*_old_top, top@, i@, (t, n)) };
-            let _ = snapshot! { insert_dominated(*_old_top, top@, i@, (t, n), flip) };
+            snapshot! { insert_contains(*_old_top, top@, i@, (t, n)) };
+            snapshot! { insert_dominated(*_old_top, top@, i@, (t, n), flip) };
             let _inserted = snapshot!(top@);
             top.truncate(3);
-            let _ = snapshot! { if 3 < _inserted.len() { truncate_dominated(*_inserted, 3, flip) } };
-            proof_assert! { produced.len() < 3 ==> top@ == *_inserted };
+            snapshot! { if 3 < _inserted.len() { truncate_dominated(*_inserted, 3, flip) } };
         }
     }
     top.into_iter().map(|(t, _)| t).collect()
