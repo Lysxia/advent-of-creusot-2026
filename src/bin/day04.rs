@@ -22,6 +22,17 @@ fn read_line(line: String) -> Vec<Option<u8>> {
 }
 
 #[trusted]
-fn solve<T: Copy>(input: Vec<Vec<Option<T>>>) -> usize {
+fn solve<T: Copy + Eq + Default>(input: Vec<Vec<Option<T>>>) -> usize {
     input.len()
+}
+
+#[ensures(true)]
+fn barcode<T: Copy + Eq + Default>(input: Vec<Option<T>>) -> Vec<T> {
+    for i in 1..input.len() {
+        if input.len() % i != 0 {
+            continue;
+        }
+
+    }
+    Vec::new()
 }
