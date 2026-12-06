@@ -1,4 +1,4 @@
-use creusot_std::prelude::{*, Clone};
+use creusot_std::prelude::{Clone, *};
 use std::{collections::HashMap, hash::Hash};
 
 #[trusted]
@@ -153,7 +153,14 @@ fn dominated<T>(s: Seq<(T, usize)>, p: (T, usize), flip: Flip) -> bool {
     ==> forall<i, j> 0 <= i && i < j && j < s2.len() ==> flip.le_log(s2[j].1@, s2[i].1@))]
 #[ensures(dominated(s2, x, flip))]
 #[ensures(forall<p> dominated(s1, p, flip) && (k < s1.len() || s1.contains(p)) ==> dominated(s2, p, flip))]
-fn insert_dominated<T>(s1: Seq<(T, usize)>, s2: Seq<(T, usize)>, k: Int, x: (T, usize), flip: Flip) {}
+fn insert_dominated<T>(
+    s1: Seq<(T, usize)>,
+    s2: Seq<(T, usize)>,
+    k: Int,
+    x: (T, usize),
+    flip: Flip,
+) {
+}
 
 #[logic(opaque)]
 #[requires(0 <= n && n <= s.len())]
@@ -169,13 +176,9 @@ impl Flip {
     #[ensures(result == self.lt_log(a.deep_model(), b.deep_model()))]
     fn lt<T: PartialOrd + DeepModel>(self, a: &T, b: &T) -> bool
     where
-        T::DeepModelTy: PartialOrdLogic
+        T::DeepModelTy: PartialOrdLogic,
     {
-        if self.0 {
-            a > b
-        } else {
-            a < b
-        }
+        if self.0 { a > b } else { a < b }
     }
 
     #[logic]
